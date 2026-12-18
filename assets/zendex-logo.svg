@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="560" viewBox="0 0 880 560" fill="none" role="img" aria-label="Zendex logo">
+<rect width="880" height="560" fill="#101614"/>
+<g transform="translate(330 50) scale(1.1)">
+<circle cx="100" cy="100" r="78" stroke="#F2EFE6" stroke-width="12" stroke-linecap="round" stroke-dasharray="430 60" transform="rotate(-68 100 100)"/>
+<line x1="68" y1="78" x2="134" y2="78" stroke="#5FD3A5" stroke-width="9" stroke-linecap="round"/>
+<line x1="68" y1="100" x2="120" y2="100" stroke="#F2EFE6" stroke-width="9" stroke-linecap="round"/>
+<line x1="68" y1="122" x2="104" y2="122" stroke="#F2EFE6" stroke-width="9" stroke-linecap="round"/>
+</g>
+<text x="440" y="352" text-anchor="middle" font-family="'Space Grotesk', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="76" font-weight="600" letter-spacing="-2" fill="#F2EFE6">Zen<tspan fill="#5FD3A5">dex</tspan></text>
+<text x="440" y="406" text-anchor="middle" font-family="'Space Grotesk', Inter, 'Helvetica Neue', Arial, sans-serif" font-size="18" letter-spacing="3" fill="#A9B3AE">A CALM INDEX FOR ALL YOUR AI SKILLS</text>
+</svg>

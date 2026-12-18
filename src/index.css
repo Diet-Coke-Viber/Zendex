@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-app: #090b0f;
+  --color-panel: #10131a;
+  --color-panel2: #151923;
+  --color-panel3: #1b202e;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-accent: #6366f1;
+  --color-accent2: #8b5cf6;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-app);
+  color: #e4e4e7;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+::selection {
+  background: rgb(99 102 241 / 0.4);
+}
+
+/* Slim, subtle scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input,
+textarea,
+select {
+  outline: none;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: rgb(99 102 241 / 0.55) !important;
+  box-shadow: 0 0 0 3px rgb(99 102 241 / 0.18);
+}

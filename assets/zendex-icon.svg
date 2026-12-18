@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 200 200" fill="none" role="img" aria-label="Zendex icon">
+<rect width="200" height="200" rx="44" fill="#101614"/>
+<g transform="translate(100 100) scale(0.78) translate(-100 -100)">
+<circle cx="100" cy="100" r="78" stroke="#F2EFE6" stroke-width="12" stroke-linecap="round" stroke-dasharray="430 60" transform="rotate(-68 100 100)"/>
+<line x1="68" y1="78" x2="134" y2="78" stroke="#5FD3A5" stroke-width="9" stroke-linecap="round"/>
+<line x1="68" y1="100" x2="120" y2="100" stroke="#F2EFE6" stroke-width="9" stroke-linecap="round"/>
+<line x1="68" y1="122" x2="104" y2="122" stroke="#F2EFE6" stroke-width="9" stroke-linecap="round"/>
+</g>
+</svg>
