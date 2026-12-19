@@ -217,7 +217,7 @@ export function SettingsPage({
           />
           <h3 className="text-sm font-semibold text-zinc-100">Zendex</h3>
           <p className="mt-0.5 text-sm text-zinc-500">
-            A calm index for all your AI skills · Version 0.1.0 · Tauri 2 + React 19
+            A calm index for all your AI skills · Version 0.1.1 · Tauri 2 + React 19
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-zinc-500">
             Skills only — no MCP servers, plugins, or dependencies are installed. Add Git

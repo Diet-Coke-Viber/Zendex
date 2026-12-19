@@ -21,11 +21,13 @@ import {
 import {
   api,
   errMsg,
+  TARGET_KIND_DIRS,
   type InstallReport,
   type PlanResult,
   type ScanResult,
   type SkillPackage,
   type SkillSelection,
+  type TargetKind,
 } from "../lib/api";
 
 const keyOf = (pkgPath: string, skillName: string) => `${pkgPath}::${skillName}`;
@@ -41,6 +43,7 @@ export function InstallSkillsPage({
   setSelected,
   installTriggerRef,
   onInstalled,
+  targetKind,
 }: {
   scan: ScanResult | null;
   busy: boolean;
@@ -52,6 +55,7 @@ export function InstallSkillsPage({
   setSelected: React.Dispatch<React.SetStateAction<Set<string>>>;
   installTriggerRef: MutableRefObject<() => void>;
   onInstalled: () => Promise<void>;
+  targetKind: TargetKind;
 }) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -161,16 +165,19 @@ export function InstallSkillsPage({
       return;
     }
     if (!project.trim()) {
-      setError("Choose a project folder first — skills are installed into its .opencode\\skills folder.");
+      setError(`Choose a project folder first — skills are installed into its ${TARGET_KIND_DIRS[targetKind]} folder.`);
       return;
     }
     const selections = buildSelections();
     setBusy(true);
     try {
-      const p = await api.planInstall(project.trim(), selections);
+      const p = await api.planInstall(project.trim(), selections, targetKind);
       setPlan(p);
       setPending(selections);
-      setReplaceChecked(new Set(p.existing)); // replace by default; user can uncheck to keep
+      // Replace by default — except skills you edited locally, which stay
+      // unchecked until you explicitly choose to overwrite them.
+      const edited = new Set(p.existingDetails.filter((d) => d.locallyEdited).map((d) => d.name));
+      setReplaceChecked(new Set(p.existing.filter((n) => !edited.has(n))));
       setPlanOpen(true);
     } catch (e) {
       setError(errMsg(e));
@@ -191,7 +198,7 @@ export function InstallSkillsPage({
     setBusy(true);
     setStatus(`Installing ${plan.skillCount} skill(s)…`);
     try {
-      const rep = await api.installSkills(project.trim(), pending, [...replaceChecked]);
+      const rep = await api.installSkills(project.trim(), pending, [...replaceChecked], targetKind);
       setReport(rep);
       setStatus(
         `Install complete — Installed: ${rep.installed} | Skipped: ${rep.skipped} | Failed: ${rep.failed}`
@@ -223,7 +230,7 @@ export function InstallSkillsPage({
     <div>
       <PageHeader
         title="Install Skills"
-        description="Select individual skills or whole packages. Complete skill folders are copied into your project's .opencode\skills folder. Replaced skills are backed up before installation."
+        description={`Select individual skills or whole packages. Complete skill folders are copied into your project's ${TARGET_KIND_DIRS[targetKind]} folder (a copy, not a link — library updates never silently change your project). Replaced skills are backed up before installation.`}
       />
 
       {scan.packages.length === 0 ? (
@@ -425,11 +432,13 @@ export function InstallSkillsPage({
               <div>
                 <p className="mb-2 text-[13px] leading-relaxed text-zinc-400">
                   These skills already exist in the project. Checked skills will be replaced (a
-                  backup is made first); unchecked skills keep the current version.
+                  backup is made first); unchecked skills keep the current version. Skills you
+                  edited locally are left unchecked — check one only if you want to overwrite your edits.
                 </p>
                 <div className="max-h-44 space-y-1 overflow-y-auto">
                   {plan.existing.map((name) => {
                     const on = replaceChecked.has(name);
+                    const detail = plan.existingDetails.find((d) => d.name === name);
                     return (
                       <button
                         key={name}
@@ -454,7 +463,19 @@ export function InstallSkillsPage({
                             })
                           }
                         />
-                        <span className="font-mono text-[13px] text-zinc-200">{name}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-mono text-[13px] text-zinc-200" title={detail?.sourcePath ?? undefined}>
+                            {name}
+                          </span>
+                          {detail?.sourcePath && (
+                            <span className="block truncate font-mono text-[11px] text-zinc-500" title={detail.sourcePath}>
+                              from {detail.sourcePath}
+                            </span>
+                          )}
+                        </span>
+                        {detail?.locallyEdited && <Chip tone="red">You edited this copy</Chip>}
+                        {!detail?.locallyEdited && detail?.updateAvailable && <Chip tone="indigo">Newer in library</Chip>}
+                        {detail?.tracked && !detail.locallyEdited && !detail.updateAvailable && <Chip tone="green">Same as library</Chip>}
                         <Chip tone={on ? "amber" : "zinc"}>{on ? "will replace" : "keep existing"}</Chip>
                       </button>
                     );

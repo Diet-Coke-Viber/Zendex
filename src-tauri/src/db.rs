@@ -25,10 +25,92 @@ pub fn init(path: &Path) -> Result<Connection, String> {
             status       TEXT NOT NULL,
             created_at   TEXT NOT NULL DEFAULT (datetime('now'))
         );
+        CREATE TABLE IF NOT EXISTS installed_skills (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            skill_name    TEXT NOT NULL,
+            package_name  TEXT NOT NULL,
+            package_path  TEXT NOT NULL,
+            source_path   TEXT NOT NULL,
+            project_path  TEXT NOT NULL,
+            dest_path     TEXT NOT NULL UNIQUE,
+            target_kind   TEXT NOT NULL,
+            source_commit TEXT,
+            content_hash  TEXT,
+            installed_at  TEXT NOT NULL DEFAULT (datetime('now'))
+        );
         ",
     )
     .map_err(|e| format!("Could not initialise database: {e}"))?;
+    // Migrate older databases: history gains provenance columns.
+    for col in ["source_path", "dest_path", "source_commit"] {
+        if !has_column(&conn, "install_history", col)? {
+            conn.execute_batch(&format!(
+                "ALTER TABLE install_history ADD COLUMN {col} TEXT"
+            ))
+            .map_err(|e| format!("Could not migrate database: {e}"))?;
+        }
+    }
     Ok(conn)
+}
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
+    let sql = format!("PRAGMA table_info({table})");
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|e| format!("Could not read database schema: {e}"))?;
+    let names = stmt
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|e| e.to_string())?;
+    for name in names {
+        if name.map_err(|e| e.to_string())? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+#[derive(Debug, Clone)]
+pub struct InstalledRecord {
+    pub skill_name: String,
+    pub package_name: String,
+    pub package_path: String,
+    pub source_path: String,
+    pub project_path: String,
+    pub dest_path: String,
+    pub target_kind: String,
+    pub source_commit: Option<String>,
+    pub content_hash: Option<String>,
+}
+
+pub fn upsert_installed(conn: &Connection, r: &InstalledRecord) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO installed_skills (skill_name, package_name, package_path, source_path, project_path, dest_path, target_kind, source_commit, content_hash) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9) ON CONFLICT(dest_path) DO UPDATE SET skill_name=excluded.skill_name, package_name=excluded.package_name, package_path=excluded.package_path, source_path=excluded.source_path, project_path=excluded.project_path, target_kind=excluded.target_kind, source_commit=excluded.source_commit, content_hash=excluded.content_hash, installed_at=datetime('now')",
+        params![r.skill_name, r.package_name, r.package_path, r.source_path, r.project_path, r.dest_path, r.target_kind, r.source_commit, r.content_hash],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[derive(Debug, Clone)]
+pub struct StoredInstalled {
+    pub source_path: String,
+    pub source_commit: Option<String>,
+    pub content_hash: Option<String>,
+}
+
+pub fn get_installed(conn: &Connection, dest_path: &str) -> Option<StoredInstalled> {
+    conn.query_row(
+        "SELECT source_path, source_commit, content_hash FROM installed_skills WHERE dest_path = ?1",
+        params![dest_path],
+        |row| {
+            Ok(StoredInstalled {
+                source_path: row.get(0)?,
+                source_commit: row.get(1)?,
+                content_hash: row.get(2)?,
+            })
+        },
+    )
+    .ok()
 }
 
 pub fn get_setting(conn: &Connection, key: &str) -> Option<String> {
@@ -87,6 +169,9 @@ pub struct HistoryEntry {
     pub project_path: String,
     pub status: String,
     pub created_at: String,
+    pub source_path: Option<String>,
+    pub dest_path: Option<String>,
+    pub source_commit: Option<String>,
 }
 
 pub fn add_history(
@@ -95,11 +180,14 @@ pub fn add_history(
     package_name: &str,
     project_path: &str,
     status: &str,
+    source_path: Option<&str>,
+    dest_path: Option<&str>,
+    source_commit: Option<&str>,
 ) -> Result<(), String> {
     conn.execute(
-        "INSERT INTO install_history (skill_name, package_name, project_path, status)
-         VALUES (?1, ?2, ?3, ?4)",
-        params![skill_name, package_name, project_path, status],
+        "INSERT INTO install_history (skill_name, package_name, project_path, status, source_path, dest_path, source_commit)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![skill_name, package_name, project_path, status, source_path, dest_path, source_commit],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
@@ -107,7 +195,7 @@ pub fn add_history(
 
 pub fn list_history(conn: &Connection) -> Vec<HistoryEntry> {
     let mut stmt = match conn.prepare(
-        "SELECT id, skill_name, package_name, project_path, status, created_at
+        "SELECT id, skill_name, package_name, project_path, status, created_at, source_path, dest_path, source_commit
          FROM install_history ORDER BY id DESC LIMIT 300",
     ) {
         Ok(s) => s,
@@ -121,6 +209,9 @@ pub fn list_history(conn: &Connection) -> Vec<HistoryEntry> {
             project_path: row.get(3)?,
             status: row.get(4)?,
             created_at: row.get(5)?,
+            source_path: row.get(6)?,
+            dest_path: row.get(7)?,
+            source_commit: row.get(8)?,
         })
     });
     match rows {

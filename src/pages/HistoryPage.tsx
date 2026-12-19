@@ -1,4 +1,4 @@
-import { History, Trash2 } from "lucide-react";
+import { FolderOpen, History, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Banner,
@@ -92,6 +92,7 @@ export function HistoryPage({ setStatus }: { setStatus: (s: string) => void }) {
                   <th className="px-4 py-3 font-medium">Skill</th>
                   <th className="px-4 py-3 font-medium">Package</th>
                   <th className="px-4 py-3 font-medium">Project</th>
+                  <th className="px-4 py-3 font-medium">Came from (library)</th>
                   <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3 font-medium">When (UTC)</th>
                 </tr>
@@ -103,6 +104,30 @@ export function HistoryPage({ setStatus }: { setStatus: (s: string) => void }) {
                     <td className="px-4 py-2.5 text-zinc-300">{r.packageName}</td>
                     <td className="max-w-[260px] truncate px-4 py-2.5 font-mono text-[12px] text-zinc-500" title={r.projectPath}>
                       {r.projectPath}
+                    </td>
+                    <td className="max-w-[260px] px-4 py-2.5 font-mono text-[12px] text-zinc-500">
+                      {r.sourcePath ? (
+                        <span className="block truncate" title={r.sourcePath}>
+                          {r.sourcePath}
+                          {r.sourceCommit ? <span className="text-zinc-600"> · {r.sourceCommit.slice(0, 7)}</span> : null}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                      {(r.destPath || r.projectPath) && (
+                        <button
+                          className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-indigo-300 hover:text-indigo-200 cursor-pointer"
+                          onClick={async () => {
+                            try {
+                              await api.openPath(r.destPath ?? r.projectPath);
+                            } catch (e) {
+                              setError(errMsg(e));
+                            }
+                          }}
+                        >
+                          <FolderOpen className="size-3" /> Open installed folder
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-2.5">{statusChip(r.status)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-zinc-500">

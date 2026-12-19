@@ -1,6 +1,6 @@
 [package]
 name = "zendex"
-version = "0.1.0"
+version = "0.1.1"
 description = "Zendex — a calm index for all your AI skills. Clone repositories, install complete skill packages, and update safely."
 authors = ["Mayank Bajaj (Diet-Coke-Viber)"]
 edition = "2021"

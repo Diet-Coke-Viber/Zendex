@@ -232,12 +232,18 @@ async fn clone_repository(
 
 #[tauri::command]
 async fn plan_install(
+    app: AppHandle,
     project_path: String,
     selections: Vec<installer::SkillSelection>,
+    target_kind: String,
 ) -> Result<installer::PlanResult, String> {
-    tokio::task::spawn_blocking(move || installer::plan_install(&project_path, &selections))
-        .await
-        .map_err(|e| format!("Plan task failed: {e}"))?
+    tokio::task::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let conn = state.conn.lock().map_err(|_| "Database lock error".to_string())?;
+        installer::plan_install(&project_path, &selections, &target_kind, &conn)
+    })
+    .await
+    .map_err(|e| format!("Plan task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -246,11 +252,12 @@ async fn install_skills_cmd(
     project_path: String,
     selections: Vec<installer::SkillSelection>,
     replace_names: Vec<String>,
+    target_kind: String,
 ) -> Result<installer::InstallReport, String> {
     tokio::task::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let conn = state.conn.lock().map_err(|_| "Database lock error".to_string())?;
-        installer::install_skills(&app, &conn, &project_path, &selections, &replace_names)
+        installer::install_skills(&app, &conn, &project_path, &selections, &replace_names, &target_kind)
     })
     .await
     .map_err(|e| format!("Install task failed: {e}"))?

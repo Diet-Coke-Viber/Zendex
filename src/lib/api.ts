@@ -51,15 +51,34 @@ export interface SkillSelection {
   skills: SkillEntry[];
 }
 
+export type TargetKind = "opencode" | "claude" | "agents";
+
+export const TARGET_KIND_DIRS: Record<TargetKind, string> = {
+  opencode: ".opencode\\skills",
+  claude: ".claude\\skills",
+  agents: ".agents\\skills",
+};
+
 export interface Duplicate {
   name: string;
   owners: string[];
+}
+
+export interface ExistingSkillDetail {
+  name: string;
+  destPath: string;
+  sourcePath: string | null;
+  sourceCommit: string | null;
+  locallyEdited: boolean;
+  updateAvailable: boolean;
+  tracked: boolean;
 }
 
 export interface PlanResult {
   targetDir: string;
   skillCount: number;
   existing: string[];
+  existingDetails: ExistingSkillDetail[];
   duplicates: Duplicate[];
 }
 
@@ -92,6 +111,9 @@ export interface HistoryEntry {
   projectPath: string;
   status: string;
   createdAt: string;
+  sourcePath: string | null;
+  destPath: string | null;
+  sourceCommit: string | null;
 }
 
 export interface ProgressPayload {
@@ -110,10 +132,10 @@ export const api = {
   setLibraryRoot: (path: string) => invoke<string>("set_library_root", { path }),
   previewClone: (url: string) => invoke<ClonePreview>("preview_clone", { url }),
   cloneRepository: (url: string) => invoke<CloneReport>("clone_repository", { url }),
-  planInstall: (projectPath: string, selections: SkillSelection[]) =>
-    invoke<PlanResult>("plan_install", { projectPath, selections }),
-  installSkills: (projectPath: string, selections: SkillSelection[], replaceNames: string[]) =>
-    invoke<InstallReport>("install_skills_cmd", { projectPath, selections, replaceNames }),
+  planInstall: (projectPath: string, selections: SkillSelection[], targetKind: TargetKind = "opencode") =>
+    invoke<PlanResult>("plan_install", { projectPath, selections, targetKind }),
+  installSkills: (projectPath: string, selections: SkillSelection[], replaceNames: string[], targetKind: TargetKind = "opencode") =>
+    invoke<InstallReport>("install_skills_cmd", { projectPath, selections, replaceNames, targetKind }),
   updateRepositories: (repoPaths: string[]) =>
     invoke<RepoUpdateResult[]>("update_repositories_cmd", { repoPaths }),
   listRecentProjects: () => invoke<string[]>("list_recent_projects"),
@@ -150,6 +172,51 @@ export async function pickFolder(initialPath?: string): Promise<string | null> {
   });
   if (Array.isArray(result)) return result[0] ?? null;
   return result ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Zendex self-update check (GitHub Releases — read-only, no auto-install)
+// ---------------------------------------------------------------------------
+
+export interface AppUpdateInfo {
+  latestVersion: string;
+  releaseUrl: string;
+  releaseName: string;
+}
+
+const GITHUB_RELEASES_LATEST =
+  "https://api.github.com/repos/Diet-Coke-Viber/Zendex/releases/latest";
+
+function compareVersions(a: string, b: string): number {
+  const pa = a.replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** Returns info only when a newer GitHub Release exists; null otherwise
+ *  (including when no release has been published yet or offline). */
+export async function checkForAppUpdate(currentVersion: string): Promise<AppUpdateInfo | null> {
+  try {
+    const res = await fetch(GITHUB_RELEASES_LATEST, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { tag_name?: string; name?: string; html_url?: string };
+    if (!data.tag_name || !data.html_url) return null;
+    const latestVersion = data.tag_name.replace(/^v/, "");
+    if (compareVersions(latestVersion, currentVersion) <= 0) return null;
+    return {
+      latestVersion,
+      releaseUrl: data.html_url,
+      releaseName: data.name || data.tag_name,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** Extract a readable message from a Tauri invoke rejection. */

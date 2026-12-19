@@ -13,14 +13,19 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogConsole } from "./components/LogConsole";
 import { Banner, Button, Card, Chip, FieldLabel, TextInput } from "./components/ui";
+import { getVersion } from "@tauri-apps/api/app";
 import {
   api,
+  checkForAppUpdate,
   errMsg,
   listenLogs,
   listenProgress,
   pickFolder,
+  TARGET_KIND_DIRS,
+  type AppUpdateInfo,
   type ProgressPayload,
   type ScanResult,
+  type TargetKind,
 } from "./lib/api";
 import { AddRepositoryPage } from "./pages/AddRepository";
 import { HistoryPage } from "./pages/HistoryPage";
@@ -56,6 +61,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
 
   // Install state lifted so the right rail can control it.
+  const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [targetKind, setTargetKind] = useState<TargetKind>("opencode");
   const [project, setProject] = useState("");
   const [recents, setRecents] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -106,6 +113,13 @@ export default function App() {
       .gitVersion()
       .then((v) => addLog(`Git detected: ${v}`))
       .catch((e) => addLog(`WARNING: ${errMsg(e)}`));
+    // Zendex self-update check: on launch, against GitHub Releases.
+    getVersion()
+      .then((v) => checkForAppUpdate(v))
+      .then((u) => {
+        if (u) setAppUpdate(u);
+      })
+      .catch(() => {});
     return () => {
       unlistenLog?.();
       unlistenProgress?.();
@@ -218,6 +232,27 @@ export default function App() {
         <main className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(600px_240px_at_30%_-10%,rgb(95_211_165/0.08),transparent)]" />
           <div className="relative mx-auto w-full max-w-[980px] px-7 py-7">
+            {appUpdate && (
+              <div className="mb-5">
+                <Banner tone="info">
+                  Zendex <span className="font-medium">{appUpdate.latestVersion}</span> is available.{" "}
+                  <a
+                    href={appUpdate.releaseUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Download the update
+                  </a>{" "}
+                  <button
+                    className="ml-2 text-zinc-400 underline underline-offset-2 cursor-pointer"
+                    onClick={() => setAppUpdate(null)}
+                  >
+                    Dismiss
+                  </button>
+                </Banner>
+              </div>
+            )}
             {scanError && !scan && (
               <div className="mb-5">
                 <Banner tone="error">
@@ -257,6 +292,7 @@ export default function App() {
                     setSelected={setSelected}
                     installTriggerRef={installTriggerRef}
                     onInstalled={refreshRecents}
+                    targetKind={targetKind}
                   />
                 )}
                 {page === "update" && (
@@ -303,6 +339,19 @@ export default function App() {
                   disabled={busy}
                   className="font-mono text-[12px]"
                 />
+                <div className="mt-3">
+                  <FieldLabel>Install into</FieldLabel>
+                  <select
+                    value={targetKind}
+                    disabled={busy}
+                    onChange={(e) => setTargetKind(e.target.value as TargetKind)}
+                    className="w-full rounded-xl border border-line bg-white/[0.04] px-3.5 py-2.5 text-sm text-zinc-100 transition-all disabled:opacity-50 cursor-pointer [&>option]:bg-zinc-900"
+                  >
+                    <option value="opencode">OpenCode — .opencode\skills</option>
+                    <option value="claude">Claude — .claude\skills</option>
+                    <option value="agents">Agents — .agents\skills</option>
+                  </select>
+                </div>
                 <div className="mt-2.5 flex gap-2">
                   <Button variant="secondary" onClick={browseProject} disabled={busy} className="px-3 py-2 text-[13px]">
                     <FolderOpen className="size-4" />
@@ -354,7 +403,8 @@ export default function App() {
                     </>
                   )}
                   <span className="block mt-1 text-zinc-600">
-                    Installs into <span className="font-mono">.opencode\skills</span>. Replaced skills are backed up.
+                    Installs a <span className="font-medium text-zinc-400">copy</span> into{" "}
+                    <span className="font-mono">{TARGET_KIND_DIRS[targetKind]}</span>. Replaced skills are backed up.
                   </span>
                 </p>
               </div>

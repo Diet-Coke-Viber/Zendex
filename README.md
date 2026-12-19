@@ -2,7 +2,7 @@
 
 # Zendex
 
-![Version](https://img.shields.io/badge/version-0.1.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.1.1-6366f1)
 ![Platform](https://img.shields.io/badge/platform-Windows-090b0f)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=black)
@@ -23,7 +23,13 @@ safely — from one place.
   (`01-RepoName`, `02-…`) in your library. Existing folders are never overwritten, and the
   destination is previewed live as you type.
 - **Install Skills** — browse every detected skill package, expand packages to pick individual
-  skills, then install into a project folder. Skills land in `<project>\.opencode\skills`.
+  skills, then install into a project folder. Skills are **copied** (never linked) into your
+  choice of `<project>\.opencode\skills`, `.claude\skills`, or `.agents\skills`. Each install
+  records where the copy came from and its library commit: the confirm dialog labels skills as
+  “Same as library”, “Newer in library”, or “You edited this copy” — edited copies are left
+  unchecked by default so a reinstall never silently overwrites your edits.
+- **App updates** — Zendex checks GitHub Releases on launch and shows a banner when a newer
+  version is available (download manually from the release page; no silent auto-install).
   - Duplicate skill names across selected packages are detected and block the install.
   - Existing skills are listed before installing — choose per skill whether to replace.
   - Replaced skills are backed up to `.opencode\skill-installer-backups\<timestamp>` first.
@@ -64,7 +70,7 @@ reinstalls. You can change it in Settings.
 | Frontend | React 19 · Vite 6 · Tailwind CSS 4 · Framer Motion · Lucide icons       |
 | Storage  | SQLite via rusqlite (bundled) — settings, recents, install history      |
 | Runtime  | Git for Windows (invoked directly, no shell)                            |
-| Installer| NSIS (`Zendex_0.1.0_x64-setup.exe`)                                     |
+| Installer| NSIS (`Zendex_0.1.1_x64-setup.exe`)                                     |
 
 Backend work (clone / install / update) runs asynchronously with streamed log and progress
 events, so the UI stays smooth even during large clones.
@@ -113,7 +119,7 @@ npm run tauri build
 Outputs:
 
 - App executable: `src-tauri\target\release\zendex.exe`
-- NSIS installer: `src-tauri\target\release\bundle\nsis\Zendex_0.1.0_x64-setup.exe`
+- NSIS installer: `src-tauri\target\release\bundle\nsis\Zendex_0.1.1_x64-setup.exe`
 
 ## Project structure
 
